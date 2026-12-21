@@ -1,3 +1,4 @@
+import { extractCompany } from "../extractors/company"
 import { extractGeneric } from "../extractors/generic"
 import { extractJob, jobPanel } from "../extractors/job"
 import { extractProfile } from "../extractors/profile"
@@ -10,7 +11,8 @@ type Extractor = (doc: Document, url: string, extractedAt: string) => PageJSON
 
 const EXTRACTORS: Partial<Record<PageJSON["page_type"], Extractor>> = {
   profile: extractProfile,
-  job: extractJob
+  job: extractJob,
+  company: extractCompany
 }
 
 /** Narrower Markdown roots for some page types (e.g. job search panel). */

@@ -24,7 +24,7 @@ export const L = {
     "suggestions pour vous", "recommande pour vous", "analyses", "ressources"
   ],
   /** "Show all 12 experiences", "Afficher les 12 expériences", "see more", ... */
-  showAll: /^(show all|see all|see more|show more|afficher (tout|toutes?|les|plus)|voir (tout|plus|les)|… ?see more|… ?voir plus|\.\.\. ?(see|voir) (more|plus))\b/i
+  showAll: /^(show all|see all|see more|show more|afficher (tout|tous|toutes?|les|plus)|voir (tout|plus|les)|… ?see more|… ?voir plus|\.\.\. ?(see|voir) (more|plus))\b/i
 }
 
 export function matchesLabel(text: string, labels: readonly string[]): boolean {
