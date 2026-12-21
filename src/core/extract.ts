@@ -1,4 +1,5 @@
 import { extractGeneric } from "../extractors/generic"
+import { extractProfile } from "../extractors/profile"
 import type { ExtractionResult, PageJSON } from "../types"
 import { cleanTitle, mainRoot, nowIso } from "./base"
 import { detectPage } from "./detect"
@@ -6,7 +7,9 @@ import { toMarkdown } from "./markdown"
 
 type Extractor = (doc: Document, url: string, extractedAt: string) => PageJSON
 
-const EXTRACTORS: Partial<Record<PageJSON["page_type"], Extractor>> = {}
+const EXTRACTORS: Partial<Record<PageJSON["page_type"], Extractor>> = {
+  profile: extractProfile
+}
 
 /** Narrower Markdown roots for some page types (e.g. job search panel). */
 const MD_ROOTS: Partial<Record<PageJSON["page_type"], (doc: Document) => Element | null>> = {}
