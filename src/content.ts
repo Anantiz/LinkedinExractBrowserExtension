@@ -1,6 +1,8 @@
-// Injected on click via scripting.executeScript. Defines a function in the
-// extension's isolated world; the popup calls it in a second executeScript.
-// M0: just report the URL.
+// Injected on click via scripting.executeScript (never declared as a content
+// script). Defines __lix in the extension's isolated world, invisible to the
+// page; the popup then calls __lix.run(). See DECISIONS.md #3.
+import { extract } from "./core/extract"
+
 ;(globalThis as unknown as { __lix: unknown }).__lix = {
-  run: () => ({ url: location.href })
+  run: () => extract(document, location.href)
 }

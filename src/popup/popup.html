@@ -6,8 +6,28 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <button id="extract" type="button">Extract</button>
-  <p id="status"></p>
+  <header>
+    <button id="extract" type="button" class="primary">Extract</button>
+    <span id="pageType" class="badge"></span>
+  </header>
+  <p id="status" class="status"></p>
+
+  <section id="result" hidden>
+    <div class="row">
+      <button id="copyMd" type="button">Copy Markdown</button>
+      <button id="saveMd" type="button">Download .md</button>
+    </div>
+    <div class="row">
+      <button id="copyJson" type="button">Copy JSON</button>
+      <button id="saveJson" type="button">Download .json</button>
+    </div>
+    <div class="tabs">
+      <label><input type="radio" name="view" value="md" checked> Markdown</label>
+      <label><input type="radio" name="view" value="json"> JSON</label>
+    </div>
+    <pre id="preview"></pre>
+  </section>
+
   <script src="popup.js"></script>
 </body>
 </html>

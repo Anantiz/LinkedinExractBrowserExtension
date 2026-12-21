@@ -1,1 +1,20 @@
-body { font: 13px/1.4 system-ui, sans-serif; width: 360px; margin: 12px; }
+:root { color-scheme: light dark; }
+body { font: 13px/1.4 system-ui, sans-serif; width: 380px; margin: 10px; }
+header { display: flex; align-items: center; gap: 8px; }
+button { font: inherit; padding: 4px 10px; cursor: pointer; }
+button.primary { font-weight: 600; padding: 6px 16px; }
+button.danger { color: #b00020; }
+.badge { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: rgba(127,127,127,.2); }
+.badge:empty { display: none; }
+.status { min-height: 1.2em; margin: 6px 0; color: GrayText; white-space: pre-wrap; }
+.row { display: flex; gap: 6px; margin: 4px 0; flex-wrap: wrap; align-items: center; }
+.tabs { margin: 6px 0 2px; display: flex; gap: 12px; }
+pre { max-height: 220px; overflow: auto; font-size: 11px; padding: 6px; margin: 0;
+      background: rgba(127,127,127,.12); white-space: pre-wrap; word-break: break-word; }
+h2 { font-size: 13px; margin: 14px 0 4px; border-top: 1px solid rgba(127,127,127,.3); padding-top: 10px; }
+ul.lists { list-style: none; padding: 0; margin: 0; }
+ul.lists li { display: flex; gap: 4px; align-items: center; padding: 3px 0; }
+ul.lists li .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ul.lists li button { padding: 1px 6px; font-size: 11px; }
+input[type=text], select { font: inherit; padding: 3px; }
+.warn { font-size: 11px; color: GrayText; }
