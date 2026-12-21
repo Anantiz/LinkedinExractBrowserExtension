@@ -82,3 +82,14 @@ Non-obvious choices and why. Newest at the bottom.
 
 18. **List storage is injectable** (`listStore(area)`), so the dedup/update
     logic is unit-tested without a browser. The popup passes `storage.local`.
+
+19. **How this was verified.** Unit tests (jsdom) on synthetic fixtures; a
+    real Chromium run (Playwright, not committed, to keep dependencies minimal)
+    loading `dist/chrome` and calling the same `scripting.executeScript` pair as
+    the popup on fixture pages served at linkedin.com URLs: results matched the
+    unit tests, the DOM was byte-identical afterwards, and zero requests were made
+    during extraction. Firefox: `web-ext lint` is clean; it was not driven in a
+    real Firefox here.
+
+20. **No `flake.lock` committed yet.** It was generated against a mirror in
+    the build sandbox; the first `nix develop` on your machine writes the real one.
