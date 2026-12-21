@@ -116,3 +116,23 @@ Non-obvious choices and why. Newest at the bottom.
     injection returns results. In Chromium: the menu entry is registered and
     `action.openPopup` exists. The right-click → popup hand-off itself could not
     be clicked headlessly.
+
+24. **Right-click copies directly; the popup extracts on open.** Asked for a
+    faster trigger. The menu now has Copy as JSON / Copy as Markdown, which
+    extract and copy without the popup, with a ✓ (or !) badge on the toolbar
+    button as feedback (hover it for details). Since opening the popup is
+    already a click on that tab, the popup no longer waits for an Extract
+    click; it reads the page at once, without touching the clipboard. This
+    replaces the "open popup + flag" hand-off from #21.
+
+25. **Clipboard from the background is per browser, chosen at build time.**
+    Firefox's event page has a DOM and `clipboardWrite` lets it call
+    `navigator.clipboard.writeText` (verified in Firefox 162). Chrome's service
+    worker has no clipboard, so it uses an offscreen document (`offscreen`
+    permission, Chrome manifest only) that copies with a hidden textarea; it
+    never sees the LinkedIn page. The build aliases `#clipboard` to the right
+    file so neither browser ships the other's code.
+
+26. **Profile name heading may be an h2.** A real profile showed the name as
+    `h2`. The top card is now anchored on an h1, or else on the heading whose
+    text equals the name in `document.title`.

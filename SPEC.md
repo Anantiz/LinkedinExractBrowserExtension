@@ -35,9 +35,14 @@ click "Extract"
   storage.local (lists)
 ```
 
-Right-click → "Extract this LinkedIn page" (shown only on linkedin.com):
-the background event page sets a short-lived flag and opens the popup, which
-runs the same extraction. The click grants `activeTab` like the toolbar button.
+Right-click → **LinkedIn Extractor** (shown only on linkedin.com):
+**Copy as JSON** / **Copy as Markdown** run the same two-step injection from
+the background and copy the result (Firefox: the event page's clipboard;
+Chrome: an offscreen extension page), then flash a ✓ badge on the toolbar
+button. **Open extractor…** opens the popup. The menu click grants `activeTab`
+like the toolbar button.
+
+The popup extracts as soon as it opens on a LinkedIn tab (opening it is the click).
 
 On open, the popup reads the active tab's URL (visible thanks to `activeTab`):
 not LinkedIn → "Not on LinkedIn" and Extract is disabled; otherwise it names
@@ -59,8 +64,11 @@ the detected page type.
 | `src/lists/storage.ts` | `getLists`, `addToList(name, item)`, `clearList`, `deleteList`. Dedup by `url`. |
 | `src/lists/export.ts` | `toJSON(list)`, `toCSV(list)`. Pure. |
 | `src/popup/*` | UI only. No extraction logic. |
-| `src/background.ts` | Right-click menu only: create the entry, open the popup on click. |
-| `src/core/menu.ts` | `isLinkedIn(url)`, shared constants for the menu → popup hand-off. |
+| `src/background.ts` | Right-click menu only: Copy as JSON / Markdown, Open extractor. |
+| `src/inject.ts` | `extractTab(tabId)`: the two-step injection, shared by popup and menu. |
+| `src/clipboard.{firefox,chrome}.ts` | Background clipboard per browser (picked by the build). |
+| `src/offscreen.*` | Chrome only: hidden page that performs the copy for the service worker. |
+| `src/core/menu.ts` | `isLinkedIn(url)`, menu ids. |
 
 All extractors are pure: `(document) => result`, no side effects, no DOM writes.
 
@@ -75,7 +83,7 @@ All extractors are pure: `(document) => result`, no side effects, no DOM writes.
 3. **Lists.** Append the JSON to a named list in `storage.local`. The popup shows
    lists with counts. Export a list as JSON or CSV. Clear or delete a list.
    Re-adding the same URL updates the entry in place.
-4. **Right-click entry** "Extract this LinkedIn page" on LinkedIn pages; opens the popup and extracts.
+4. **Right-click menu** on LinkedIn pages: Copy as JSON, Copy as Markdown (no popup), Open extractor.
 5. **"Not on LinkedIn"** message in the popup when the active tab is not linkedin.com.
 6. *Later, not yet built:* notes and tags on add, keyboard shortcut.
 

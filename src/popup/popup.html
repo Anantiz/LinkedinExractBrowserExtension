@@ -6,37 +6,66 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header>
-    <button id="extract" type="button" class="primary">Extract</button>
-    <span id="pageType" class="badge"></span>
+  <header class="top">
+    <span class="logo" aria-hidden="true">in</span>
+    <span class="app">Page Extractor</span>
+    <span id="pageType" class="chip"></span>
   </header>
-  <p id="status" class="status"></p>
 
-  <section id="result" hidden>
-    <div class="row">
-      <button id="copyMd" type="button">Copy Markdown</button>
-      <button id="saveMd" type="button">Download .md</button>
-    </div>
-    <div class="row">
-      <button id="copyJson" type="button">Copy JSON</button>
-      <button id="saveJson" type="button">Download .json</button>
-    </div>
-    <div class="row">
-      <label for="listSelect">Add to list:</label>
-      <select id="listSelect"></select>
-      <input id="newList" type="text" placeholder="New list name" hidden>
-      <button id="addToList" type="button">Add</button>
-    </div>
-    <div class="tabs">
-      <label><input type="radio" name="view" value="md" checked> Markdown</label>
-      <label><input type="radio" name="view" value="json"> JSON</label>
-    </div>
-    <pre id="preview"></pre>
+  <section id="notLinkedIn" class="empty" hidden>
+    <p class="big">Not on LinkedIn</p>
+    <p class="muted">Open a LinkedIn profile, job or company page, then click the button again.</p>
   </section>
 
-  <h2>Lists</h2>
-  <ul id="lists" class="lists"></ul>
-  <p id="noLists" class="warn">No lists yet. Extract a page and use "Add to list".</p>
+  <section id="main" hidden>
+    <div class="card" id="card">
+      <div class="who">
+        <div class="titles">
+          <div id="resTitle" class="res-title">Reading the page…</div>
+          <div id="resSub" class="muted small"></div>
+        </div>
+        <button id="extract" type="button" class="icon" title="Extract again">↻</button>
+      </div>
+
+      <details id="warnings" class="warn" hidden>
+        <summary id="warnSummary"></summary>
+        <ul id="warnList"></ul>
+      </details>
+
+      <div class="grid">
+        <button id="copyJson" type="button" class="primary">Copy JSON</button>
+        <button id="copyMd" type="button" class="primary">Copy Markdown</button>
+        <button id="saveJson" type="button">Download .json</button>
+        <button id="saveMd" type="button">Download .md</button>
+      </div>
+
+      <div class="addrow">
+        <select id="listSelect" aria-label="List"></select>
+        <input id="newList" type="text" placeholder="New list name" aria-label="New list name" hidden>
+        <button id="addToList" type="button">Add to list</button>
+      </div>
+
+      <details class="preview">
+        <summary>Preview
+          <span class="seg" role="radiogroup">
+            <label><input type="radio" name="view" value="json" checked><span>JSON</span></label>
+            <label><input type="radio" name="view" value="md"><span>Markdown</span></label>
+          </span>
+        </summary>
+        <pre id="preview"></pre>
+      </details>
+    </div>
+  </section>
+
+  <p id="status" class="status" role="status"></p>
+
+  <section class="lists-section">
+    <h2>Lists</h2>
+    <ul id="lists" class="lists"></ul>
+    <p id="noLists" class="muted small">No lists yet. Extract a page, then "Add to list".</p>
+  </section>
+
+  <footer class="muted small">Faster: right-click the page → <b>LinkedIn Extractor</b> → Copy as JSON.</footer>
 
   <script src="popup.js"></script>
 </body>

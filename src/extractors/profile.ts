@@ -37,8 +37,15 @@ function isContactLine(line: string): boolean {
 }
 
 function topCard(doc: Document, main: Element) {
-  const h1 = main.querySelector("h1") ?? doc.querySelector("h1")
-  const name = inlineText(h1) || titleParts(doc)[0] || null
+  // The name heading: an h1, or (newer layouts) the heading whose text is the name in document.title.
+  const fromTitle = titleParts(doc)[0] ?? ""
+  const h1 =
+    main.querySelector("h1") ??
+    doc.querySelector("h1") ??
+    (fromTitle
+      ? (Array.from(main.querySelectorAll("h2, h3, [role='heading']")).find(h => inlineText(h) === fromTitle) ?? null)
+      : null)
+  const name = inlineText(h1) || fromTitle || null
   const card = h1 ? (h1.closest("section") ?? h1.parentElement) : null
   const lines = linesOf(card)
   const start = name ? lines.indexOf(name) + 1 : 0

@@ -11,8 +11,7 @@ It is a quality-of-life tool, not a scraper:
 - **No automation.** No scrolling, no clicking "see more", no pagination, no
   other pages or tabs. Expand collapsed sections yourself before clicking.
 - **Click-only.** `activeTab` + `scripting`; no host permissions, no
-  always-on content scripts. The only background code registers the
-  right-click entry.
+  always-on content scripts. The only background code is the right-click menu.
 - **Read-only.** The page's DOM is never modified (cleaning happens on a clone).
 
 See [SPEC.md](SPEC.md) for scope and data schemas and
@@ -56,15 +55,16 @@ starts a throwaway Firefox profile with the extension loaded (rebuild with
 
 1. Open a LinkedIn profile, job post (or a job in the search results panel), or
    company page. Expand any "see more" you want included.
-2. Click the toolbar button, then **Extract**, or right-click anywhere on the
-   page → **Extract this LinkedIn page** (opens the popup and extracts at once).
-   On any other site the popup says "Not on LinkedIn" and Extract is disabled.
-   - The Markdown is copied to the clipboard right away.
-   - **Download .md**, **Copy JSON**, **Download .json** are offered, with a preview.
-3. **Add to list**: pick a list or choose "New list…" and type a name. Adding a
+2. Fastest: right-click anywhere on the page → **LinkedIn Extractor** →
+   **Copy as JSON** or **Copy as Markdown**. A green ✓ flashes on the toolbar
+   button when it's in the clipboard (a red ! means it failed; hover for why).
+3. Or click the toolbar button: the popup reads the page right away and offers
+   **Copy JSON**, **Copy Markdown**, **Download .json/.md** and a preview.
+   On any other site it says "Not on LinkedIn".
+4. **Add to list** (popup): pick a list or choose "New list…" and type a name. Adding a
    page that is already in the list (same URL) updates it instead of duplicating.
-4. Under **Lists**: counts per list, **JSON** / **CSV** export, **Clear**,
-   **Delete** (click twice to confirm).
+5. Under **Lists**: counts per list, **JSON** / **CSV** export, **Clear**,
+   **✕** delete (click twice to confirm).
 
 What you get per page type:
 
@@ -126,7 +126,9 @@ The URL of each page is read from a `<name>.url` sidecar file, Chrome's
 src/manifest.json      MV3 manifest (build adapts it per browser into dist/)
 build.mjs              esbuild → dist/firefox, dist/chrome
 src/content.ts         injected on click; exposes __lix.run()
-src/background.ts      right-click entry only
+src/background.ts      right-click menu only (copy JSON/Markdown, open popup)
+src/inject.ts          the injection, shared by popup and menu
+src/clipboard.*.ts     background clipboard per browser; src/offscreen.* (Chrome)
 src/core/              detect (URL → type), text walker, sections, markdown, extract()
 src/extractors/        profile, job, company, generic: pure (document) → result
 src/lists/             list model (dedup), storage.local wrapper, JSON/CSV export

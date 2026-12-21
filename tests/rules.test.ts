@@ -19,8 +19,15 @@ const NETWORK = [
 // Rule R2/R4: nothing that clicks, scrolls or dispatches events on the page.
 const AUTOMATION = [/\.click\s*\(\s*\)/, /scrollIntoView|scrollTo\s*\(|scrollBy\s*\(/, /dispatchEvent/]
 
-async function bundle(entry: string): Promise<string> {
-  const r = await esbuild.build({ entryPoints: [entry], bundle: true, write: false, format: "iife", logLevel: "silent" })
+async function bundle(entry: string, target = "chrome"): Promise<string> {
+  const r = await esbuild.build({
+    entryPoints: [entry],
+    bundle: true,
+    write: false,
+    format: "iife",
+    logLevel: "silent",
+    alias: { "#clipboard": `./src/clipboard.${target}.ts` }
+  })
   return r.outputFiles[0]?.text ?? ""
 }
 
@@ -32,6 +39,11 @@ describe("hard rules", () => {
 
   it.each(["src/popup/popup.ts", "src/background.ts"])("%s bundle has no network APIs (R1)", async entry => {
     const code = await bundle(entry)
+    for (const re of NETWORK) expect(code, String(re)).not.toMatch(re)
+  })
+
+  it("Firefox background bundle has no network APIs (R1)", async () => {
+    const code = await bundle("src/background.ts", "firefox")
     for (const re of NETWORK) expect(code, String(re)).not.toMatch(re)
   })
 

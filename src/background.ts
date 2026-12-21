@@ -1,31 +1,64 @@
-// Event page (Firefox) / service worker (Chrome). Its only job: the right-click
-// "Extract this LinkedIn page" entry, which opens the popup and asks it to
-// extract. No network, no tabs access, no listeners on page loads.
+// Event page (Firefox) / service worker (Chrome). Only job: the right-click
+// menu. "Copy as JSON/Markdown" extract and copy without opening the popup;
+// "Open extractor" opens the popup. No network, no page listeners.
 import { api } from "./browser"
-import { AUTO_KEY, MENU_ID } from "./core/menu"
+import { copyText } from "#clipboard"
+import { MENU } from "./core/menu"
+import { extractTab, jsonOf } from "./inject"
+
+const ON_LINKEDIN = ["https://*.linkedin.com/*"] // filters where the menu shows; grants nothing
+const CONTEXTS: ["page", "selection", "link", "image"] = ["page", "selection", "link", "image"]
 
 function createMenu(): void {
   api.contextMenus.removeAll(() => {
-    api.contextMenus.create({
-      id: MENU_ID,
-      title: "Extract this LinkedIn page",
-      contexts: ["page", "selection", "link", "image"],
-      // Only shown on LinkedIn. This filters the menu; it grants no access.
-      documentUrlPatterns: ["https://*.linkedin.com/*"]
-    })
+    const base = { contexts: CONTEXTS, documentUrlPatterns: ON_LINKEDIN }
+    api.contextMenus.create({ ...base, id: MENU.parent, title: "LinkedIn Extractor" })
+    api.contextMenus.create({ ...base, parentId: MENU.parent, id: MENU.copyJson, title: "Copy as JSON" })
+    api.contextMenus.create({ ...base, parentId: MENU.parent, id: MENU.copyMd, title: "Copy as Markdown" })
+    api.contextMenus.create({ ...base, parentId: MENU.parent, id: "lix-sep", type: "separator" })
+    api.contextMenus.create({ ...base, parentId: MENU.parent, id: MENU.open, title: "Open extractor…" })
   })
 }
 
 api.runtime.onInstalled.addListener(createMenu)
 api.runtime.onStartup.addListener(createMenu)
 
-api.contextMenus.onClicked.addListener(info => {
-  if (info.menuItemId !== MENU_ID) return
-  // Both calls start synchronously: Firefox only allows openPopup() inside the
-  // user-action handler, before any await. The click also grants activeTab.
-  const flag = api.storage.local.set({ [AUTO_KEY]: Date.now() })
-  api.action.openPopup().catch(async () => {
-    await flag
-    await api.storage.local.remove(AUTO_KEY)
-  })
+// ---- clipboard: per-browser module, chosen at build time (build.mjs alias) ----
+// ---- feedback: a short badge on the toolbar button --------------------------
+
+function badge(tabId: number, ok: boolean, title: string): void {
+  const a = api.action
+  void a.setBadgeBackgroundColor({ tabId, color: ok ? "#0a7d2c" : "#b00020" })
+  void a.setBadgeText({ tabId, text: ok ? "✓" : "!" })
+  void a.setTitle({ tabId, title })
+  setTimeout(() => {
+    void a.setBadgeText({ tabId, text: "" })
+    void a.setTitle({ tabId, title: "Extract this LinkedIn page" })
+  }, ok ? 2500 : 6000)
+}
+
+api.contextMenus.onClicked.addListener((info, tab) => {
+  const tabId = tab?.id
+  if (tabId == null) return
+
+  if (info.menuItemId === MENU.open) {
+    // The popup extracts as soon as it opens. Called synchronously: Firefox only
+    // allows openPopup() inside the user-action handler.
+    api.action.openPopup().catch(() => badge(tabId, false, "Click the toolbar button to open the extractor."))
+    return
+  }
+
+  if (info.menuItemId === MENU.copyJson || info.menuItemId === MENU.copyMd) {
+    const asJson = info.menuItemId === MENU.copyJson
+    void (async () => {
+      try {
+        const r = await extractTab(tabId)
+        await copyText(asJson ? jsonOf(r) : r.markdown)
+        const w = r.json.warnings.length
+        badge(tabId, true, `Copied ${asJson ? "JSON" : "Markdown"}: ${r.title}${w ? ` (${w} field(s) not found)` : ""}`)
+      } catch (e) {
+        badge(tabId, false, `Copy failed: ${(e as Error).message}`)
+      }
+    })()
+  }
 })

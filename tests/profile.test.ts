@@ -112,6 +112,16 @@ describe("profile extractor", () => {
     expect(p.name).toBe("Ada Sample")
   })
 
+  it("finds the top card when the name is an h2 (newer layout)", () => {
+    const html = `<title>(2) Ada Sample | LinkedIn</title><main>
+      <section><h2>Something else</h2></section>
+      <section><div><h2>Ada Sample</h2><p>· 3rd</p><p>CEO / Co-Founder</p><p>Paris, France</p><p><a href="#">Contact info</a></p></div></section></main>`
+    const p = extractProfile(domFromHtml(html, "https://www.linkedin.com/in/ada/"), "https://www.linkedin.com/in/ada/", FIXED_TIME)
+    expect(p.name).toBe("Ada Sample")
+    expect(p.headline).toBe("CEO / Co-Founder")
+    expect(p.location).toBe("Paris, France")
+  })
+
   it("never crashes when every selector breaks: Markdown and raw_text still come out", () => {
     const doc = domFromHtml("<main><div><div>Only text, nothing structured</div></div></main>", "https://www.linkedin.com/in/x/")
     const r = extract(doc, "https://www.linkedin.com/in/x/", FIXED_TIME)

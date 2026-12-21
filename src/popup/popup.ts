@@ -1,6 +1,7 @@
 import { api } from "../browser"
 import { detectPage } from "../core/detect"
-import { AUTO_KEY, AUTO_TTL_MS, isLinkedIn } from "../core/menu"
+import { isLinkedIn } from "../core/menu"
+import { extractTab, jsonOf } from "../inject"
 import { listToCSV, listToJSON } from "../lists/export"
 import { listStore } from "../lists/storage"
 import type { ExtractionResult } from "../types"
@@ -11,110 +12,90 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const extractBtn = $<HTMLButtonElement>("extract")
 const status = $<HTMLParagraphElement>("status")
 const pageType = $<HTMLSpanElement>("pageType")
-const resultEl = $<HTMLElement>("result")
 const preview = $<HTMLPreElement>("preview")
+const resTitle = $<HTMLDivElement>("resTitle")
+const resSub = $<HTMLDivElement>("resSub")
+const actionBtns = ["copyJson", "copyMd", "saveJson", "saveMd", "addToList"].map(id => $<HTMLButtonElement>(id))
 
+const TYPE_LABEL: Record<string, string> = { profile: "Profile", job: "Job post", company: "Company", unknown: "Other page" }
+
+let tabId: number | null = null
 let current: ExtractionResult | null = null
 
-const jsonText = () => (current ? `${JSON.stringify(current.json, null, 2)}\n` : "")
-const view = () => (document.querySelector<HTMLInputElement>("input[name=view]:checked")?.value ?? "md")
+const view = () => document.querySelector<HTMLInputElement>("input[name=view]:checked")?.value ?? "json"
 
 function render(): void {
-  if (!current) return
-  preview.textContent = view() === "json" ? jsonText() : current.markdown
+  if (current) preview.textContent = view() === "json" ? jsonOf(current) : current.markdown
 }
 
 function flash(btn: HTMLButtonElement, text: string): void {
   const orig = btn.textContent
   btn.textContent = text
+  btn.classList.add("ok")
   setTimeout(() => {
     btn.textContent = orig
+    btn.classList.remove("ok")
   }, 1200)
 }
 
-/** Inject content.js into the active tab (activeTab grant) and run the extractors. */
-async function runExtraction(): Promise<ExtractionResult> {
-  const [tab] = await api.tabs.query({ active: true, currentWindow: true })
-  if (tab?.id == null) throw new Error("No active tab.")
-  const target = { tabId: tab.id }
-  await api.scripting.executeScript({ target, files: ["content.js"] })
-  const [res] = await api.scripting.executeScript({
-    target,
-    func: () => (globalThis as unknown as { __lix: { run: () => unknown } }).__lix.run()
-  })
-  const out = res?.result as ExtractionResult | undefined
-  if (!out?.markdown) throw new Error("Nothing came back from the page.")
-  return out
+function setBusy(busy: boolean): void {
+  extractBtn.disabled = busy
+  for (const b of actionBtns) b.disabled = busy || !current
 }
 
+function showWarnings(warnings: string[]): void {
+  const box = $<HTMLDetailsElement>("warnings")
+  box.hidden = warnings.length === 0
+  $<HTMLElement>("warnSummary").textContent = `${warnings.length} field${warnings.length === 1 ? "" : "s"} not found`
+  $<HTMLUListElement>("warnList").replaceChildren(
+    ...warnings.map(w => Object.assign(document.createElement("li"), { textContent: w }))
+  )
+}
+
+/** Extract from the tab the popup was opened on. Opening the popup is the user's click (activeTab). */
 async function doExtract(): Promise<void> {
-  extractBtn.disabled = true
-  status.textContent = "Extracting…"
+  if (tabId == null) return
+  setBusy(true)
+  resTitle.textContent = "Reading the page…"
+  status.textContent = ""
   try {
-    current = await runExtraction()
-    pageType.textContent = current.json.page_type
-    resultEl.hidden = false
+    current = await extractTab(tabId)
+    resTitle.textContent = current.title
+    resSub.textContent = current.json.url
+    resTitle.title = current.title
+    pageType.textContent = TYPE_LABEL[current.json.page_type] ?? current.json.page_type
+    showWarnings(current.json.warnings)
     render()
-    const copied = await copyText(current.markdown)
-    const w = current.json.warnings.length
-    status.textContent =
-      (copied ? "Markdown copied to the clipboard." : "Extracted (clipboard copy failed, use Copy).") +
-      (w ? `\n${w} field(s) not found, see "warnings" in the JSON.` : "")
   } catch (e) {
-    status.textContent = `Could not extract: ${(e as Error).message}\nOpen a LinkedIn page and try again.`
+    current = null
+    resTitle.textContent = "Could not read this page"
+    status.textContent = `${(e as Error).message} Reload the LinkedIn tab and try again.`
   } finally {
-    extractBtn.disabled = false
+    setBusy(false)
   }
 }
 
 extractBtn.addEventListener("click", () => void doExtract())
-
-const HINT: Record<string, string> = {
-  profile: "Profile page: Markdown + profile JSON.",
-  job: "Job post: Markdown + job JSON.",
-  company: "Company page: Markdown + company JSON (most fields on the About tab).",
-  unknown: "LinkedIn page: Markdown + raw text (no structured fields for this page type)."
-}
-
-/** On open: say if this is not LinkedIn; otherwise name the page type, and auto-run if the right-click menu asked. */
-async function init(): Promise<void> {
-  const [tab] = await api.tabs.query({ active: true, currentWindow: true })
-  // tab.url is visible because opening the popup grants activeTab.
-  if (!isLinkedIn(tab?.url)) {
-    extractBtn.disabled = true
-    pageType.textContent = "not LinkedIn"
-    status.textContent = "Not on LinkedIn. Open a LinkedIn profile, job or company page, then click again."
-    return
-  }
-  const type = detectPage(tab?.url ?? "").type
-  pageType.textContent = type === "unknown" ? "other page" : type
-  status.textContent = HINT[type] ?? ""
-
-  const flag = (await api.storage.local.get(AUTO_KEY))[AUTO_KEY] as number | undefined
-  if (flag) {
-    await api.storage.local.remove(AUTO_KEY)
-    if (Date.now() - flag < AUTO_TTL_MS) await doExtract()
-  }
-}
-
 for (const r of Array.from(document.querySelectorAll("input[name=view]"))) r.addEventListener("change", render)
 
 const stem = () => safeFilename(current?.title ?? "linkedin-page")
 
-$<HTMLButtonElement>("copyMd").addEventListener("click", async e => {
-  if (current) flash(e.currentTarget as HTMLButtonElement, (await copyText(current.markdown)) ? "Copied" : "Copy failed")
-})
 $<HTMLButtonElement>("copyJson").addEventListener("click", async e => {
-  if (current) flash(e.currentTarget as HTMLButtonElement, (await copyText(jsonText())) ? "Copied" : "Copy failed")
+  const b = e.currentTarget as HTMLButtonElement
+  if (current) flash(b, (await copyText(jsonOf(current))) ? "Copied ✓" : "Copy failed")
+})
+$<HTMLButtonElement>("copyMd").addEventListener("click", async e => {
+  const b = e.currentTarget as HTMLButtonElement
+  if (current) flash(b, (await copyText(current.markdown)) ? "Copied ✓" : "Copy failed")
+})
+$<HTMLButtonElement>("saveJson").addEventListener("click", () => {
+  if (current) void saveFile(`${stem()}.json`, jsonOf(current), "application/json")
 })
 $<HTMLButtonElement>("saveMd").addEventListener("click", () => {
   if (current) void saveFile(`${stem()}.md`, current.markdown, "text/markdown")
 })
-$<HTMLButtonElement>("saveJson").addEventListener("click", () => {
-  if (current) void saveFile(`${stem()}.json`, jsonText(), "application/json")
-})
 
-// ---- Lists (M4) ----------------------------------------------------------
+// ---- Lists ------------------------------------------------------------------
 
 const store = listStore({
   get: key => api.storage.local.get(key) as Promise<Record<string, unknown>>,
@@ -126,17 +107,18 @@ const listSelect = $<HTMLSelectElement>("listSelect")
 const newList = $<HTMLInputElement>("newList")
 const listsEl = $<HTMLUListElement>("lists")
 
-function button(label: string, onClick: (b: HTMLButtonElement) => void, cls = ""): HTMLButtonElement {
+function button(label: string, onClick: (b: HTMLButtonElement) => void, cls = "", title = ""): HTMLButtonElement {
   const b = document.createElement("button")
   b.type = "button"
   b.textContent = label
   if (cls) b.className = cls
+  if (title) b.title = title
   b.addEventListener("click", () => onClick(b))
   return b
 }
 
 /** Two clicks to confirm: window.confirm() does not work in Firefox popups. */
-function confirmButton(label: string, action: () => Promise<void>): HTMLButtonElement {
+function confirmButton(label: string, title: string, action: () => Promise<void>): HTMLButtonElement {
   let armed = false
   return button(
     label,
@@ -153,7 +135,8 @@ function confirmButton(label: string, action: () => Promise<void>): HTMLButtonEl
       await action()
       await renderLists()
     },
-    "danger"
+    "danger",
+    title
   )
 }
 
@@ -164,27 +147,31 @@ async function renderLists(selectName?: string): Promise<void> {
 
   listSelect.replaceChildren(
     ...names.map(n => new Option(`${n} (${lists[n]?.items.length ?? 0})`, n)),
-    new Option("New list…", NEW)
+    new Option("＋ New list…", NEW)
   )
   listSelect.value = selected && names.includes(selected) ? selected : names.length ? (names[0] as string) : NEW
   newList.hidden = listSelect.value !== NEW
+  listSelect.hidden = names.length === 0
+  if (names.length === 0) newList.placeholder = "Name a new list"
 
   $<HTMLParagraphElement>("noLists").hidden = names.length > 0
   listsEl.replaceChildren(
     ...names.map(n => {
       const list = lists[n]
       const li = document.createElement("li")
-      const label = document.createElement("span")
-      label.className = "name"
-      label.textContent = `${n} (${list?.items.length ?? 0})`
-      label.title = n
+      const label = Object.assign(document.createElement("span"), { className: "name", textContent: n, title: n })
+      const count = Object.assign(document.createElement("span"), {
+        className: "count",
+        textContent: String(list?.items.length ?? 0)
+      })
       const file = safeFilename(n, "list")
       li.append(
         label,
-        button("JSON", () => list && void saveFile(`${file}.json`, listToJSON(list), "application/json")),
-        button("CSV", () => list && void saveFile(`${file}.csv`, listToCSV(list), "text/csv")),
-        confirmButton("Clear", () => store.clearList(n)),
-        confirmButton("Delete", () => store.deleteList(n))
+        count,
+        button("JSON", () => list && void saveFile(`${file}.json`, listToJSON(list), "application/json"), "", "Export as JSON"),
+        button("CSV", () => list && void saveFile(`${file}.csv`, listToCSV(list), "text/csv"), "", "Export as CSV"),
+        confirmButton("Clear", "Remove all items", () => store.clearList(n)),
+        confirmButton("✕", "Delete list", () => store.deleteList(n))
       )
       return li
     })
@@ -196,20 +183,44 @@ listSelect.addEventListener("change", () => {
   if (!newList.hidden) newList.focus()
 })
 
-$<HTMLButtonElement>("addToList").addEventListener("click", async e => {
+async function addCurrent(btn: HTMLButtonElement): Promise<void> {
   if (!current) return
-  const btn = e.currentTarget as HTMLButtonElement
-  const name = listSelect.value === NEW ? newList.value : listSelect.value
+  const name = listSelect.hidden || listSelect.value === NEW ? newList.value : listSelect.value
   try {
     const r = await store.addToList(name, current.json)
     newList.value = ""
     await renderLists(r.name)
-    flash(btn, r.updated ? "Updated" : "Added")
+    flash(btn, r.updated ? "Updated ✓" : "Added ✓")
     status.textContent = `${r.updated ? "Updated in" : "Added to"} "${r.name}" (${r.count} item${r.count === 1 ? "" : "s"}).`
   } catch (err) {
-    status.textContent = (err as Error).message
+    status.textContent = (err as Error).message === "List name is empty." ? "Type a name for the new list." : (err as Error).message
+    newList.focus()
   }
+}
+
+const addBtn = $<HTMLButtonElement>("addToList")
+addBtn.addEventListener("click", () => void addCurrent(addBtn))
+newList.addEventListener("keydown", e => {
+  if (e.key === "Enter") void addCurrent(addBtn)
 })
+
+// ---- Start --------------------------------------------------------------------
+
+/** On open: "Not on LinkedIn", or extract right away (opening the popup is the click). */
+async function init(): Promise<void> {
+  setBusy(true)
+  const [tab] = await api.tabs.query({ active: true, currentWindow: true })
+  // tab.url is visible because opening the popup grants activeTab.
+  if (tab?.id == null || !isLinkedIn(tab.url)) {
+    $<HTMLElement>("notLinkedIn").hidden = false
+    pageType.textContent = "Not LinkedIn"
+    return
+  }
+  tabId = tab.id
+  $<HTMLElement>("main").hidden = false
+  pageType.textContent = TYPE_LABEL[detectPage(tab.url ?? "").type] ?? ""
+  await doExtract()
+}
 
 void renderLists()
 void init()
