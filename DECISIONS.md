@@ -62,3 +62,15 @@ Non-obvious choices and why. Newest at the bottom.
 
 13. **Two-click confirm** for Clear/Delete in the popup, because `confirm()`
     does not work in Firefox popups.
+
+14. **Job chips stay in the Markdown.** Buttons are normally stripped, but on
+    job pages the workplace type, employment type and salary are rendered as
+    buttons. There, buttons are kept unless their text is a known action label
+    (Apply, Save, Postuler, ...).
+
+15. **`<span aria-hidden="true">` is a line.** LinkedIn puts each visible text
+    fragment in such a span (next to its screen-reader copy) and stacks them
+    with CSS. Without layout (jsdom, detached clones) they would run together,
+    so the text walker and the Markdown cleaner treat them as blocks.
+
+16. **Logo alt text is dropped** from entity lines ("Acme logo").

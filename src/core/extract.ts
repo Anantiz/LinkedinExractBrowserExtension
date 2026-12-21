@@ -1,4 +1,5 @@
 import { extractGeneric } from "../extractors/generic"
+import { extractJob, jobPanel } from "../extractors/job"
 import { extractProfile } from "../extractors/profile"
 import type { ExtractionResult, PageJSON } from "../types"
 import { cleanTitle, mainRoot, nowIso } from "./base"
@@ -8,11 +9,14 @@ import { toMarkdown } from "./markdown"
 type Extractor = (doc: Document, url: string, extractedAt: string) => PageJSON
 
 const EXTRACTORS: Partial<Record<PageJSON["page_type"], Extractor>> = {
-  profile: extractProfile
+  profile: extractProfile,
+  job: extractJob
 }
 
 /** Narrower Markdown roots for some page types (e.g. job search panel). */
-const MD_ROOTS: Partial<Record<PageJSON["page_type"], (doc: Document) => Element | null>> = {}
+const MD_ROOTS: Partial<Record<PageJSON["page_type"], (doc: Document) => Element | null>> = {
+  job: jobPanel
+}
 
 function displayTitle(json: PageJSON, doc: Document): string {
   const j = json as { name?: string | null; title?: string | null }
@@ -44,7 +48,7 @@ export function extract(doc: Document, url: string, extractedAt = nowIso()): Ext
   const title = displayTitle(json, doc)
   let markdown: string
   try {
-    markdown = toMarkdown(root, { title, url: json.url, extractedAt })
+    markdown = toMarkdown(root, { title, url: json.url, extractedAt, keepChips: detected.type === "job" })
   } catch (e) {
     // Last resort: plain text is valid Markdown.
     markdown = `# ${title}\n\n> Source: <${json.url}>\n\n${json.raw_text}\n`

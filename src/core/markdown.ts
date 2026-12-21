@@ -4,7 +4,7 @@ import { inlineText, isLineSpan, isScreenReaderOnly, norm, PUNCT_ONLY } from "./
 
 const REMOVE = [
   "nav", "header", "footer", "aside", "script", "style", "noscript", "template",
-  "svg", "img", "picture", "video", "audio", "canvas", "iframe", "button", "form",
+  "svg", "img", "picture", "video", "audio", "canvas", "iframe", "form",
   "input", "select", "textarea", "dialog", "[hidden]", "[role='dialog']", "[role='alert']"
 ].join(", ")
 
@@ -14,12 +14,26 @@ const TRACKING = /^(trk|tracking|lipi|refId|eBP|midToken|midSig|lici|trackingId)
  * Clean a detached clone of `root` for Markdown. Never touches the live page
  * (rule R4): everything below operates on the clone.
  */
-export function cleanClone(root: Element, baseUrl: string): Element {
+export interface CleanOptions {
+  /** Keep the text of non-action buttons (job "Hybrid", "Full-time", salary chips). */
+  keepChips?: boolean
+}
+
+/** Action buttons, EN + FR. Always removed. */
+const ACTION =
+  /^(connect|message|more|follow|following|save|saved|apply|easy apply|share|dismiss|close|send|report|show more|show less|see more|see less|…\s*see more|\.\.\.\s*see more|se connecter|suivre|abonné|plus|enregistrer|enregistré|postuler|candidature simplifiée|partager|fermer|envoyer|signaler|voir plus|voir moins|afficher plus|afficher moins|…\s*voir plus)$/i
+
+export function cleanClone(root: Element, baseUrl: string, opts: CleanOptions = {}): Element {
   const clone = root.cloneNode(true) as Element
+
 
   for (const el of Array.from(clone.querySelectorAll(REMOVE))) el.remove()
   for (const el of Array.from(clone.querySelectorAll("*"))) {
     if (isScreenReaderOnly(el)) el.remove()
+  }
+  for (const b of Array.from(clone.querySelectorAll("button"))) {
+    const t = (b.textContent ?? "").replace(/\s+/g, " ").trim()
+    if (!opts.keepChips || !t || ACTION.test(t)) b.remove()
   }
 
   // Visible-copy spans are stacked lines on screen: make them blocks.
@@ -112,7 +126,7 @@ export function tidy(md: string): string {
     .trim()
 }
 
-export interface MarkdownMeta {
+export interface MarkdownMeta extends CleanOptions {
   title: string
   url: string
   extractedAt: string
@@ -120,7 +134,7 @@ export interface MarkdownMeta {
 
 /** Clean + convert. `root` is `main`, `body`, or a narrower panel. */
 export function toMarkdown(root: Element, meta: MarkdownMeta): string {
-  const clean = cleanClone(root, meta.url)
+  const clean = cleanClone(root, meta.url, meta)
   const body = tidy(turndown().turndown(clean as HTMLElement))
   const source = `> Source: <${meta.url}>  \n> Extracted: ${meta.extractedAt}`
   // Keep the page's own H1 if it starts the body; otherwise add the title.

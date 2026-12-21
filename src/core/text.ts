@@ -29,6 +29,12 @@ export const PUNCT_ONLY = /^[\s·•|\-–—,]*$/
 export interface TextOptions {
   /** Keep the text of <button> elements (job "Hybrid"/"Full-time" chips live in buttons). */
   keepButtons?: boolean
+  /** Stop collecting text when this node is reached (document order). */
+  stopAt?: Node | null
+}
+
+interface WalkState {
+  stopped: boolean
 }
 
 function skipped(el: Element, opts: TextOptions): boolean {
@@ -37,7 +43,12 @@ function skipped(el: Element, opts: TextOptions): boolean {
   return SKIP.has(tag) || isScreenReaderOnly(el) || el.hasAttribute("hidden")
 }
 
-function walk(node: Node, out: string[], opts: TextOptions): void {
+function walk(node: Node, out: string[], opts: TextOptions, st: WalkState = { stopped: false }): void {
+  if (st.stopped) return
+  if (opts.stopAt && node === opts.stopAt) {
+    st.stopped = true
+    return
+  }
   if (node.nodeType === 3) {
     out.push((node.nodeValue ?? "").replace(/\s+/g, " "))
     return
@@ -47,7 +58,7 @@ function walk(node: Node, out: string[], opts: TextOptions): void {
   if (skipped(el, opts)) return
   const block = BLOCK.has(el.tagName.toUpperCase()) || isLineSpan(el)
   if (block) out.push("\n")
-  for (const child of Array.from(el.childNodes)) walk(child, out, opts)
+  for (const child of Array.from(el.childNodes)) walk(child, out, opts, st)
   if (block) out.push("\n")
 }
 
