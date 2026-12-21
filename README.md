@@ -11,7 +11,8 @@ It is a quality-of-life tool, not a scraper:
 - **No automation.** No scrolling, no clicking "see more", no pagination, no
   other pages or tabs. Expand collapsed sections yourself before clicking.
 - **Click-only.** `activeTab` + `scripting`; no host permissions, no
-  always-on content scripts, no background script.
+  always-on content scripts. The only background code registers the
+  right-click entry.
 - **Read-only.** The page's DOM is never modified (cleaning happens on a clone).
 
 See [SPEC.md](SPEC.md) for scope and data schemas and
@@ -37,8 +38,10 @@ Without Nix: Node 20+ and `npx web-ext` work the same.
 
 **Firefox** (main target)
 
-1. `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…**
-2. Pick `dist/firefox/manifest.json`.
+1. `npm run build` first.
+2. `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…**
+3. Pick **`dist/firefox/manifest.json`** (not a file at the repo root: the
+   source manifest is in `src/` and can't run unbuilt).
 
 Temporary add-ons are removed when Firefox restarts. `npm run run:firefox`
 starts a throwaway Firefox profile with the extension loaded (rebuild with
@@ -47,13 +50,15 @@ starts a throwaway Firefox profile with the extension loaded (rebuild with
 **Chrome**
 
 1. `chrome://extensions` → enable **Developer mode** → **Load unpacked**.
-2. Pick `dist/chrome`.
+2. Pick the **`dist/chrome`** folder.
 
 ## Usage
 
 1. Open a LinkedIn profile, job post (or a job in the search results panel), or
    company page. Expand any "see more" you want included.
-2. Click the toolbar button, then **Extract**.
+2. Click the toolbar button, then **Extract**, or right-click anywhere on the
+   page → **Extract this LinkedIn page** (opens the popup and extracts at once).
+   On any other site the popup says "Not on LinkedIn" and Extract is disabled.
    - The Markdown is copied to the clipboard right away.
    - **Download .md**, **Copy JSON**, **Download .json** are offered, with a preview.
 3. **Add to list**: pick a list or choose "New list…" and type a name. Adding a
@@ -118,9 +123,10 @@ The URL of each page is read from a `<name>.url` sidecar file, Chrome's
 ## Layout
 
 ```
-manifest.json          MV3 manifest (build drops browser_specific_settings for Chrome)
+src/manifest.json      MV3 manifest (build adapts it per browser into dist/)
 build.mjs              esbuild → dist/firefox, dist/chrome
 src/content.ts         injected on click; exposes __lix.run()
+src/background.ts      right-click entry only
 src/core/              detect (URL → type), text walker, sections, markdown, extract()
 src/extractors/        profile, job, company, generic: pure (document) → result
 src/lists/             list model (dedup), storage.local wrapper, JSON/CSV export

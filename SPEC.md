@@ -15,7 +15,7 @@ These are non-negotiable. Every change is checked against them.
 |---|------|--------------------|
 | R1 | **No network requests.** No `fetch`, XHR, WebSocket, beacons, LinkedIn internal APIs, analytics or remote code. | No code path makes one. Extension pages ship a CSP with `connect-src 'none'`. A test scans the built bundles for network APIs. |
 | R2 | **No automation.** No auto-scroll, auto-clicking "see more", pagination, visiting other pages or background tabs. | Extractors are pure functions over a `Document`. Nothing dispatches events, scrolls or navigates. |
-| R3 | **Runs only on click.** `activeTab` + `scripting`. No host permissions, no always-on content scripts, no background script. | `manifest.json` has no `host_permissions` and no `content_scripts`. |
+| R3 | **Runs only on click** (toolbar button or right-click menu). `activeTab` + `scripting`. No host permissions, no always-on content scripts. The only background code is an event page / service worker that registers the right-click entry. | `src/manifest.json` has no `host_permissions` and no `content_scripts`. A test checks the background registers no page listeners. |
 | R4 | **Read-only.** Never changes the page's DOM or appearance. | Cleaning happens on a detached clone. A test asserts the document serializes identically before and after extraction. |
 | R5 | **Personal use**, not published to any store. | No store assets, no update URL. |
 | R6 | **No real profile data in the repo.** Committed fixtures are synthetic. Real saved pages live in `fixtures/local/`, which is gitignored. | `.gitignore`. |
@@ -35,7 +35,13 @@ click "Extract"
   storage.local (lists)
 ```
 
-No background script. The popup is the only long-lived code and only while open.
+Right-click → "Extract this LinkedIn page" (shown only on linkedin.com):
+the background event page sets a short-lived flag and opens the popup, which
+runs the same extraction. The click grants `activeTab` like the toolbar button.
+
+On open, the popup reads the active tab's URL (visible thanks to `activeTab`):
+not LinkedIn → "Not on LinkedIn" and Extract is disabled; otherwise it names
+the detected page type.
 
 ### Module contracts
 
@@ -53,6 +59,8 @@ No background script. The popup is the only long-lived code and only while open.
 | `src/lists/storage.ts` | `getLists`, `addToList(name, item)`, `clearList`, `deleteList`. Dedup by `url`. |
 | `src/lists/export.ts` | `toJSON(list)`, `toCSV(list)`. Pure. |
 | `src/popup/*` | UI only. No extraction logic. |
+| `src/background.ts` | Right-click menu only: create the entry, open the popup on click. |
+| `src/core/menu.ts` | `isLinkedIn(url)`, shared constants for the menu → popup hand-off. |
 
 All extractors are pure: `(document) => result`, no side effects, no DOM writes.
 
@@ -67,7 +75,9 @@ All extractors are pure: `(document) => result`, no side effects, no DOM writes.
 3. **Lists.** Append the JSON to a named list in `storage.local`. The popup shows
    lists with counts. Export a list as JSON or CSV. Clear or delete a list.
    Re-adding the same URL updates the entry in place.
-4. *Later, not yet built:* notes and tags on add, keyboard shortcut.
+4. **Right-click entry** "Extract this LinkedIn page" on LinkedIn pages; opens the popup and extracts.
+5. **"Not on LinkedIn"** message in the popup when the active tab is not linkedin.com.
+6. *Later, not yet built:* notes and tags on add, keyboard shortcut.
 
 ## 4. Data schemas
 

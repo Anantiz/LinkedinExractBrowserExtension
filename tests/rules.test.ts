@@ -30,17 +30,24 @@ describe("hard rules", () => {
     for (const re of [...NETWORK, ...AUTOMATION]) expect(code, String(re)).not.toMatch(re)
   })
 
-  it("popup bundle has no network APIs (R1)", async () => {
-    const code = await bundle("src/popup/popup.ts")
+  it.each(["src/popup/popup.ts", "src/background.ts"])("%s bundle has no network APIs (R1)", async entry => {
+    const code = await bundle(entry)
     for (const re of NETWORK) expect(code, String(re)).not.toMatch(re)
   })
 
+  it("background registers no page listeners (R3: runs only on click)", async () => {
+    const code = await bundle("src/background.ts")
+    expect(code).not.toMatch(/tabs\.onUpdated|webNavigation|onBeforeRequest|alarms|setInterval/)
+  })
+
   it("manifest: click-only, no host permissions, no content scripts, no background (R3)", () => {
-    const m = JSON.parse(readFileSync("manifest.json", "utf8"))
+    const m = JSON.parse(readFileSync("src/manifest.json", "utf8"))
     expect(m.manifest_version).toBe(3)
     expect(m.host_permissions).toBeUndefined()
     expect(m.content_scripts).toBeUndefined()
-    expect(m.background).toBeUndefined()
+    // Only an event page for the right-click menu; no persistent background.
+    expect(m.background).toEqual({ scripts: ["background.js"] })
+    expect(m.background.persistent).toBeUndefined()
     expect(m.permissions).toContain("activeTab")
     expect(m.permissions).toContain("scripting")
     expect(m.permissions).not.toContain("tabs")

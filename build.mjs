@@ -6,7 +6,7 @@ import * as esbuild from "esbuild"
 const watch = process.argv.includes("--watch")
 const targets = ["firefox", "chrome"]
 
-const manifest = JSON.parse(await readFile("manifest.json", "utf8"))
+const manifest = JSON.parse(await readFile("src/manifest.json", "utf8"))
 const pkg = JSON.parse(await readFile("package.json", "utf8"))
 manifest.version = pkg.version
 
@@ -15,7 +15,11 @@ async function writeStatic() {
     const out = `dist/${t}`
     await mkdir(out, { recursive: true })
     const m = structuredClone(manifest)
-    if (t === "chrome") delete m.browser_specific_settings
+    if (t === "chrome") {
+      delete m.browser_specific_settings
+      // Chrome MV3 wants a service worker; Firefox MV3 uses an event page.
+      m.background = { service_worker: "background.js" }
+    }
     await writeFile(`${out}/manifest.json`, `${JSON.stringify(m, null, 2)}\n`)
     await cp("src/popup/popup.html", `${out}/popup.html`)
     await cp("src/popup/popup.css", `${out}/popup.css`)
@@ -28,7 +32,7 @@ await writeStatic()
 const contexts = await Promise.all(
   targets.map(t =>
     esbuild.context({
-      entryPoints: { popup: "src/popup/popup.ts", content: "src/content.ts" },
+      entryPoints: { popup: "src/popup/popup.ts", content: "src/content.ts", background: "src/background.ts" },
       outdir: `dist/${t}`,
       bundle: true,
       format: "iife",

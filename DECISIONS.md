@@ -8,7 +8,7 @@ Non-obvious choices and why. Newest at the bottom.
    points and no background script, so a 60-line esbuild script is easier to audit
    against the "no network, no remote code" rule.
 
-2. **No content_scripts, no background script.** The reference injects an
+2. **No content_scripts; no background script except the menu (see #21).** The reference injects an
    always-on content script and a floating button into Gmail. Both break our
    rules (R3 click-only, R4 read-only). We inject `content.js` with
    `scripting.executeScript` from the popup, only when you click Extract.
@@ -93,3 +93,26 @@ Non-obvious choices and why. Newest at the bottom.
 
 20. **No `flake.lock` committed yet.** It was generated against a mirror in
     the build sandbox; the first `nix develop` on your machine writes the real one.
+
+21. **Right-click menu = a tiny background script that opens the popup.**
+    Requested after M5. A context menu needs background code: an event page in
+    Firefox (`background.scripts`), a service worker in Chrome (the build writes
+    the right key per browser). On click it sets `autoExtractAt` in
+    `storage.local` and calls `action.openPopup()`; the popup sees the fresh flag
+    and extracts. Opening the popup (rather than extracting in the background)
+    keeps one code path, keeps clipboard access in a focused extension page, and
+    shows the result and "Add to list". `openPopup()` is called before any
+    `await` because Firefox only allows it inside the user-action handler. The
+    entry uses `documentUrlPatterns` for linkedin.com, which filters where it
+    appears but grants no access.
+
+22. **The source manifest lives in `src/manifest.json`.** It used to be at the
+    repo root, where Firefox's "Load Temporary Add-on" happily loaded it, but
+    `popup.html` is only in `dist/`, so the popup was an empty box. Now the only
+    loadable manifests are `dist/firefox/manifest.json` and `dist/chrome/manifest.json`.
+
+23. **Verified in Firefox 162 (headless, via geckodriver):** the popup renders,
+    the "Not on LinkedIn" state shows, and the two-step `executeScript`
+    injection returns results. In Chromium: the menu entry is registered and
+    `action.openPopup` exists. The right-click → popup hand-off itself could not
+    be clicked headlessly.

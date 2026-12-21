@@ -1,4 +1,6 @@
 import { api } from "../browser"
+import { detectPage } from "../core/detect"
+import { AUTO_KEY, AUTO_TTL_MS, isLinkedIn } from "../core/menu"
 import { listToCSV, listToJSON } from "../lists/export"
 import { listStore } from "../lists/storage"
 import type { ExtractionResult } from "../types"
@@ -45,7 +47,7 @@ async function runExtraction(): Promise<ExtractionResult> {
   return out
 }
 
-extractBtn.addEventListener("click", async () => {
+async function doExtract(): Promise<void> {
   extractBtn.disabled = true
   status.textContent = "Extracting…"
   try {
@@ -63,7 +65,37 @@ extractBtn.addEventListener("click", async () => {
   } finally {
     extractBtn.disabled = false
   }
-})
+}
+
+extractBtn.addEventListener("click", () => void doExtract())
+
+const HINT: Record<string, string> = {
+  profile: "Profile page: Markdown + profile JSON.",
+  job: "Job post: Markdown + job JSON.",
+  company: "Company page: Markdown + company JSON (most fields on the About tab).",
+  unknown: "LinkedIn page: Markdown + raw text (no structured fields for this page type)."
+}
+
+/** On open: say if this is not LinkedIn; otherwise name the page type, and auto-run if the right-click menu asked. */
+async function init(): Promise<void> {
+  const [tab] = await api.tabs.query({ active: true, currentWindow: true })
+  // tab.url is visible because opening the popup grants activeTab.
+  if (!isLinkedIn(tab?.url)) {
+    extractBtn.disabled = true
+    pageType.textContent = "not LinkedIn"
+    status.textContent = "Not on LinkedIn. Open a LinkedIn profile, job or company page, then click again."
+    return
+  }
+  const type = detectPage(tab?.url ?? "").type
+  pageType.textContent = type === "unknown" ? "other page" : type
+  status.textContent = HINT[type] ?? ""
+
+  const flag = (await api.storage.local.get(AUTO_KEY))[AUTO_KEY] as number | undefined
+  if (flag) {
+    await api.storage.local.remove(AUTO_KEY)
+    if (Date.now() - flag < AUTO_TTL_MS) await doExtract()
+  }
+}
 
 for (const r of Array.from(document.querySelectorAll("input[name=view]"))) r.addEventListener("change", render)
 
@@ -180,3 +212,4 @@ $<HTMLButtonElement>("addToList").addEventListener("click", async e => {
 })
 
 void renderLists()
+void init()
