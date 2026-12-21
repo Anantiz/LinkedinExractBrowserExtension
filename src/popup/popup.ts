@@ -1,4 +1,6 @@
 import { api } from "../browser"
+import { listToCSV, listToJSON } from "../lists/export"
+import { listStore } from "../lists/storage"
 import type { ExtractionResult } from "../types"
 import { copyText, safeFilename, saveFile } from "./files"
 
@@ -79,3 +81,102 @@ $<HTMLButtonElement>("saveMd").addEventListener("click", () => {
 $<HTMLButtonElement>("saveJson").addEventListener("click", () => {
   if (current) void saveFile(`${stem()}.json`, jsonText(), "application/json")
 })
+
+// ---- Lists (M4) ----------------------------------------------------------
+
+const store = listStore({
+  get: key => api.storage.local.get(key) as Promise<Record<string, unknown>>,
+  set: items => api.storage.local.set(items)
+})
+
+const NEW = "\u0000new"
+const listSelect = $<HTMLSelectElement>("listSelect")
+const newList = $<HTMLInputElement>("newList")
+const listsEl = $<HTMLUListElement>("lists")
+
+function button(label: string, onClick: (b: HTMLButtonElement) => void, cls = ""): HTMLButtonElement {
+  const b = document.createElement("button")
+  b.type = "button"
+  b.textContent = label
+  if (cls) b.className = cls
+  b.addEventListener("click", () => onClick(b))
+  return b
+}
+
+/** Two clicks to confirm: window.confirm() does not work in Firefox popups. */
+function confirmButton(label: string, action: () => Promise<void>): HTMLButtonElement {
+  let armed = false
+  return button(
+    label,
+    async b => {
+      if (!armed) {
+        armed = true
+        b.textContent = "Sure?"
+        setTimeout(() => {
+          armed = false
+          b.textContent = label
+        }, 2500)
+        return
+      }
+      await action()
+      await renderLists()
+    },
+    "danger"
+  )
+}
+
+async function renderLists(selectName?: string): Promise<void> {
+  const lists = await store.getLists()
+  const names = Object.keys(lists).sort((a, b) => a.localeCompare(b))
+  const selected = selectName ?? (listSelect.value && listSelect.value !== NEW ? listSelect.value : await store.lastList())
+
+  listSelect.replaceChildren(
+    ...names.map(n => new Option(`${n} (${lists[n]?.items.length ?? 0})`, n)),
+    new Option("New list…", NEW)
+  )
+  listSelect.value = selected && names.includes(selected) ? selected : names.length ? (names[0] as string) : NEW
+  newList.hidden = listSelect.value !== NEW
+
+  $<HTMLParagraphElement>("noLists").hidden = names.length > 0
+  listsEl.replaceChildren(
+    ...names.map(n => {
+      const list = lists[n]
+      const li = document.createElement("li")
+      const label = document.createElement("span")
+      label.className = "name"
+      label.textContent = `${n} (${list?.items.length ?? 0})`
+      label.title = n
+      const file = safeFilename(n, "list")
+      li.append(
+        label,
+        button("JSON", () => list && void saveFile(`${file}.json`, listToJSON(list), "application/json")),
+        button("CSV", () => list && void saveFile(`${file}.csv`, listToCSV(list), "text/csv")),
+        confirmButton("Clear", () => store.clearList(n)),
+        confirmButton("Delete", () => store.deleteList(n))
+      )
+      return li
+    })
+  )
+}
+
+listSelect.addEventListener("change", () => {
+  newList.hidden = listSelect.value !== NEW
+  if (!newList.hidden) newList.focus()
+})
+
+$<HTMLButtonElement>("addToList").addEventListener("click", async e => {
+  if (!current) return
+  const btn = e.currentTarget as HTMLButtonElement
+  const name = listSelect.value === NEW ? newList.value : listSelect.value
+  try {
+    const r = await store.addToList(name, current.json)
+    newList.value = ""
+    await renderLists(r.name)
+    flash(btn, r.updated ? "Updated" : "Added")
+    status.textContent = `${r.updated ? "Updated in" : "Added to"} "${r.name}" (${r.count} item${r.count === 1 ? "" : "s"}).`
+  } catch (err) {
+    status.textContent = (err as Error).message
+  }
+})
+
+void renderLists()

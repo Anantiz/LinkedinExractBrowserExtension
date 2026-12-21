@@ -74,3 +74,11 @@ Non-obvious choices and why. Newest at the bottom.
     so the text walker and the Markdown cleaner treat them as blocks.
 
 16. **Logo alt text is dropped** from entity lines ("Acme logo").
+
+17. **CSV details.** UTF-8 BOM so spreadsheet apps read French accents
+    correctly; CRLF line endings (RFC 4180); cells starting with `=`, `+`, `-`,
+    `@` get a leading `'` so a crafted headline cannot run as a formula when the
+    CSV is opened in a spreadsheet.
+
+18. **List storage is injectable** (`listStore(area)`), so the dedup/update
+    logic is unit-tested without a browser. The popup passes `storage.local`.

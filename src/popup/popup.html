@@ -21,12 +21,22 @@
       <button id="copyJson" type="button">Copy JSON</button>
       <button id="saveJson" type="button">Download .json</button>
     </div>
+    <div class="row">
+      <label for="listSelect">Add to list:</label>
+      <select id="listSelect"></select>
+      <input id="newList" type="text" placeholder="New list name" hidden>
+      <button id="addToList" type="button">Add</button>
+    </div>
     <div class="tabs">
       <label><input type="radio" name="view" value="md" checked> Markdown</label>
       <label><input type="radio" name="view" value="json"> JSON</label>
     </div>
     <pre id="preview"></pre>
   </section>
+
+  <h2>Lists</h2>
+  <ul id="lists" class="lists"></ul>
+  <p id="noLists" class="warn">No lists yet. Extract a page and use "Add to list".</p>
 
   <script src="popup.js"></script>
 </body>
