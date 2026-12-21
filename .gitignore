@@ -1,0 +1,8 @@
+node_modules/
+dist/
+web-ext-artifacts/
+*.zip
+*.xpi
+.DS_Store
+# Real saved LinkedIn pages and their outputs: never commit (rule R6)
+fixtures/local/

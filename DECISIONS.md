@@ -1,0 +1,64 @@
+# Decisions
+
+Non-obvious choices and why. Newest at the bottom.
+
+1. **esbuild + a hand-written manifest, not WXT.** The reference project
+   (gmail-thread-extract) uses WXT. WXT is convenient but brings a dev server,
+   its own manifest generator and a larger dependency tree. We have three entry
+   points and no background script, so a 60-line esbuild script is easier to audit
+   against the "no network, no remote code" rule.
+
+2. **No content_scripts, no background script.** The reference injects an
+   always-on content script and a floating button into Gmail. Both break our
+   rules (R3 click-only, R4 read-only). We inject `content.js` with
+   `scripting.executeScript` from the popup, only when you click Extract.
+
+3. **Two-step injection.** `executeScript({files})` defines `globalThis.__lix`
+   in the extension's isolated world (invisible to the page), then
+   `executeScript({func: () => __lix.run()})` returns the result. This avoids
+   relying on "the last statement's value" of a bundled file, which differs in
+   subtle ways between browsers.
+
+4. **Thin `browser`/`chrome` wrapper instead of webextension-polyfill.** In
+   MV3 both Firefox's `browser.*` and Chrome's `chrome.*` return promises for
+   every API we use (tabs, scripting, storage, downloads). A one-line
+   `globalThis.browser ?? globalThis.chrome` is enough, and saves a dependency.
+
+5. **Two build outputs (`dist/firefox`, `dist/chrome`).** Same code; the Chrome
+   manifest drops `browser_specific_settings` so Chrome shows no warning.
+
+6. **Own text walker instead of `innerText`.** jsdom does not implement
+   `innerText`, and `innerText` on a detached clone ignores layout anyway. `textOf`
+   inserts line breaks at block elements and skips `visually-hidden`/`sr-only`
+   (LinkedIn renders most text twice: an `aria-hidden` visible copy and a
+   screen-reader copy). Consecutive duplicate lines are collapsed as a second guard.
+   `visually-hidden` is a conventional accessibility class, not a generated one.
+
+7. **`document.title` as a fallback** for profile name, job title/company and
+   company name. LinkedIn titles follow `Name | LinkedIn` patterns and survive
+   redesigns better than markup.
+
+8. **Job search panel scoping.** On `/jobs/search/` the page holds the results
+   list and the details panel. The extractor finds the description (`#job-details`
+   or the "About the job" heading) and walks up to the nearest ancestor that also
+   contains the title heading, so list cards on the left are not mixed in. The
+   Markdown root on that page is the panel too, not all of `main`.
+   `/jobs/collections/` (recommended jobs) has the same panel and is treated the same.
+
+9. **CSP `connect-src 'none'`** on extension pages: a belt-and-braces guarantee
+   that the popup cannot make network requests even by mistake.
+
+10. **`downloads` permission** for `.md`/`.json`/`.csv` files. Anchor-click
+    downloads from a Firefox popup are unreliable (the popup can close first).
+    `downloads.download` with a `blob:` URL is local and needs no network. Falls
+    back to an anchor click if the API is missing.
+
+11. **`unlimitedStorage` permission.** Each list item carries `raw_text`
+    (often 5-30 KB). Chrome's default `storage.local` quota is 10 MB, which a few
+    hundred items could hit.
+
+12. **Canonical URL as the dedup key**: query and hash stripped; a job opened in
+    the search panel and on its own page map to the same `/jobs/view/<id>/`.
+
+13. **Two-click confirm** for Clear/Delete in the popup, because `confirm()`
+    does not work in Firefox popups.
